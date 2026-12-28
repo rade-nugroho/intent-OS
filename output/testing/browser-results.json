@@ -66,22 +66,22 @@
       {
         "rate": 60,
         "channel": 0,
-        "frequency": 10
+        "frequency": 13
       },
       {
         "rate": 60,
         "channel": 1,
-        "frequency": 12
+        "frequency": 15
       },
       {
         "rate": 120,
         "channel": 0,
-        "frequency": 10
+        "frequency": 13
       },
       {
         "rate": 120,
         "channel": 1,
-        "frequency": 12
+        "frequency": 15
       }
     ]
   },
@@ -89,16 +89,16 @@
     "name": "browser feedback latency",
     "mode": "intent",
     "n": 100,
-    "p95_ms": 13.599999904632568,
-    "max_ms": 14,
+    "p95_ms": 27.199999999254942,
+    "max_ms": 28.199999999254942,
     "status": "pass"
   },
   {
     "name": "browser feedback latency",
     "mode": "samples",
     "n": 100,
-    "p95_ms": 12.799999952316284,
-    "max_ms": 23.700000047683716,
+    "p95_ms": 24.899999998509884,
+    "max_ms": 25.5,
     "status": "pass"
   },
   {

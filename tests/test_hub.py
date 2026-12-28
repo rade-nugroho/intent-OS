@@ -225,8 +225,14 @@ class SignalTests(unittest.TestCase):
             self.assertEqual(decode(rows)[0], "bad")
 
     def test_close_scores(self):
+        from brainhub.signal import TARGETS
+
         rows = [
-            (i, math.sin(2 * math.pi * 10 * i / RATE), math.sin(2 * math.pi * 12 * i / RATE))
+            (
+                i,
+                math.sin(2 * math.pi * TARGETS["next"] * i / RATE),
+                math.sin(2 * math.pi * TARGETS["select"] * i / RATE),
+            )
             for i in range(SAMPLES)
         ]
         self.assertEqual(decode(rows)[0], "uncertain")

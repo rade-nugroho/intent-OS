@@ -5,7 +5,7 @@ import random
 
 RATE = 250
 SAMPLES = RATE * 2
-TARGETS = {"next": 10, "select": 12}
+TARGETS = {"next": 13, "select": 15}
 # Causal Butterworth band-pass, order 4: scipy.signal.butter(4, BAND, "band", fs=RATE, output="sos")
 BAND = [7, 45]
 SECTIONS = (

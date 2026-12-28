@@ -84,6 +84,13 @@ def options(state):
         actions = [("delegate", "Delegasikan brief")]
         if state.get("codex"):
             actions.append(("codex", "Delegasikan ke Codex · akun aktif"))
+        if state.get("noca"):
+            ctrl = state.get("noca_controller", "computer")
+            actions.append(("noca", f"Jalankan di perangkat · NOCA ({ctrl})"))
+    elif session["role"] == "noca":
+        actions = []
+        if session["status"] == "berjalan":
+            actions.append(("stop", "Stop tugas NOCA"))
     elif session["role"] == "codex":
         actions = []
         if session["status"] == "berjalan":
@@ -133,10 +140,13 @@ def apply_action(state, key, now):
     elif key == "ask":
         session.update(status="menunggu izin", request=uuid.uuid4().hex)
         history(state, f"{session['title']} meminta izin membaca ledger.py.")
-    elif key in ("codex", "delegate", "revise", "review", "allow", "deny", "accept"):
+    elif key in ("codex", "delegate", "noca", "revise", "review", "allow", "deny", "accept"):
+        ctrl = state.get("noca_controller", "computer")
         detail = {
             "delegate": BRIEF,
             "codex": "Gunakan kuota akun Codex untuk menulis dan menguji ledger.py di repo uji. "
+            + BRIEF,
+            "noca": f"Jalankan agent NOCA ({ctrl}) pada mesin target terisolasi untuk: "
             + BRIEF,
             "revise": REVISION,
             "review": f"Periksa snapshot patch r{session['revision']} dari {session['title']}.",
@@ -166,15 +176,26 @@ def apply_action(state, key, now):
             raise Conflict("Tujuan pratinjau berubah.")
         action = pending["action"]
         state["pending"] = None
-        if action in ("delegate", "codex", "review"):
-            role = {"delegate": "builder", "codex": "codex", "review": "reviewer"}[action]
+        if action in ("delegate", "codex", "noca", "review"):
+            role = {
+                "delegate": "builder",
+                "codex": "codex",
+                "noca": "noca",
+                "review": "reviewer",
+            }[action]
             number = 1 + sum(s["role"] == role for s in state["sessions"])
+            title = (
+                f"NOCA {number}"
+                if role == "noca"
+                else f"{role.capitalize()} {number}"
+            )
             worker = new_session(
                 role,
-                f"{role.capitalize()} {number}",
+                title,
                 "berjalan",
                 source=session["id"],
                 source_revision=session["revision"],
+                **({"controller": state.get("noca_controller", "computer")} if role == "noca" else {}),
             )
             state["sessions"].append(worker)
             state["selected"] = worker["id"]
@@ -215,9 +236,11 @@ def apply_action(state, key, now):
 
 
 class Hub:
-    def __init__(self, filename, clock=time.time, lab=None, decoder=None):
+    def __init__(self, filename, clock=time.time, lab=None, decoder=None, bioamp=None, noca=None):
         self.lab = lab
         self.decoder = decoder or CCADecoder()
+        self.bioamp = bioamp
+        self.noca = noca
         self.lock = threading.RLock()
         # One AO command at a time. It runs without the lock; its journal row is already saved.
         self.idle = threading.Condition(self.lock)
@@ -238,7 +261,11 @@ class Hub:
                 self.disarm(state, "Hub dimulai ulang. Beri netral untuk melanjutkan.")
             self.stream.profile = self._matching_profile(state)
             state["codex"] = getattr(lab, "codex", False) is True
+            state["noca"] = self.noca is not None
+            state.setdefault("noca_controller", "computer")
             self.save(state)
+        if self.bioamp is not None:
+            self.bioamp.start()
 
     def _matching_profile(self, state):
         profile = state.get("calibration")
@@ -267,6 +294,15 @@ class Hub:
         return state
 
     def view(self, state):
+        if self.noca is not None:
+            for item in state["sessions"]:
+                task_id = item.get("noca_task")
+                if task_id:
+                    task = self.noca.get_task(task_id)
+                    if task:
+                        item["status"] = task["status"]
+                        if task["steps"]:
+                            item["finding"] = " → ".join(task["steps"][-3:])
         session = selected(state)
         patch = ""
         if state["patch"]:
@@ -276,10 +312,17 @@ class Hub:
         public["sessions"] = [
             {k: v for k, v in s.items() if k != "ao_diff"} for s in state["sessions"]
         ]
+        bioamp_info = (
+            self.bioamp.status()
+            if self.bioamp is not None
+            else {"enabled": False, "board": "BioAmp EXG Pill", "connected": False}
+        )
         return dict(
             public,
             calibration=self._matching_profile(state),
             decoder=self.decoder.metadata(self.stream.profile),
+            bioamp=bioamp_info,
+            noca=self.noca.info() if self.noca is not None else None,
             menu=[{"id": k, "label": v} for k, v in options(state)],
             diff=patch,
             brief=BRIEF,
@@ -287,11 +330,23 @@ class Hub:
             inflight=self.inflight,
         )
 
+    def set_noca_controller(self, controller):
+        if controller not in ("computer", "browser", "terminal"):
+            raise ValueError("Controller NOCA tidak dikenal.")
+        with self.lock, self.db:
+            state = self.fresh()
+            state["noca_controller"] = controller
+            state["version"] += 1
+            self.save(state)
+            return self.view(state)
+
     def snapshot(self):
         with self.lock, self.db:
             return self.view(self.fresh())
 
     def close(self):
+        if self.bioamp is not None:
+            self.bioamp.close()
         with self.idle:
             self.idle.wait_for(lambda: not self.inflight)
             self.db.close()
@@ -458,7 +513,17 @@ class Hub:
             recording, signal = self.stream.recording, event["signal"]
             if recording and signal != "gap":
                 signal = recording.cue  # The simulated person looks where the cue says.
-            label = self.stream.tick(signal, time.monotonic())
+            if event.get("source") == "bioamp" and self.bioamp is not None:
+                if self.bioamp.port == "sim":
+                    self.bioamp.set_sim_focus(signal)
+                rows = self.bioamp.drain()
+                label = (
+                    self.stream.window.push(rows, rows[0][0] / 250.0, self.stream.profile)
+                    if rows
+                    else None
+                )
+            else:
+                label = self.stream.tick(signal, time.monotonic())
             command = None
             if recording and recording.done:
                 self.stream.recording = None
@@ -533,7 +598,16 @@ class Hub:
                     outcome = menu[state["cursor"]][0]
                     action = state["pending"]["action"] if outcome == "confirm" else outcome
                     apply_action(state, outcome, self.clock())
-                    if self.lab and outcome in ("confirm", "advance", "stop", "ask", "diff"):
+                    if self.noca is not None and outcome == "confirm" and action == "noca":
+                        noca_session = selected(state)
+                        ctrl = noca_session.get("controller", state.get("noca_controller", "computer"))
+                        task = self.noca.start_task(BRIEF, controller=ctrl, command_id=event_id)
+                        noca_session["noca_task"] = task["id"]
+                    elif self.noca is not None and outcome == "stop":
+                        cur_session = selected(state)
+                        if cur_session.get("noca_task"):
+                            self.noca.stop_task(cur_session["noca_task"])
+                    elif self.lab and outcome in ("confirm", "advance", "stop", "ask", "diff"):
                         return None, self.journal(
                             state, event_id, {**event, "source": source}, action, label
                         )

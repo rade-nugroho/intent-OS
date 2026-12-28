@@ -140,7 +140,7 @@ class StabilityBoundaryTests(unittest.TestCase):
         def gain(hz):
             wave=[math.sin(math.tau*hz*i/RATE) for i in range(2000)]
             return math.sqrt(sum(v*v for v in bandpass(wave)[1000:])/sum(v*v for v in wave[1000:]))
-        for hz in (10,12,20,24):self.assertAlmostEqual(gain(hz),1,delta=.05)
+        for hz in (13,15,26,30):self.assertAlmostEqual(gain(hz),1,delta=.05)
         for hz,limit in ((1,.01),(3,.05),(60,.25)):self.assertLess(gain(hz),limit)
 
     def test_filter_recovers_target_under_slow_drift(self):

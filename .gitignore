@@ -4,4 +4,7 @@ __pycache__/
 *.py[cod]
 
 node_modules/
+web/node_modules/
 .venv-ubm/
+.env.local
+.env.*.local

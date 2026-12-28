@@ -175,7 +175,7 @@ def _probe_scores(embedding, weights, classes=("next", "select", "neutral"), tem
 
 
 class CCADecoder:
-    """Default zero-dependency 2-channel 10/12 Hz SSVEP CCA decoder."""
+    """Default zero-dependency 2-channel 13/15 Hz SSVEP CCA decoder (outside 8–12 Hz Alpha)."""
 
     name = "cca"
     label = "Decoder CCA"

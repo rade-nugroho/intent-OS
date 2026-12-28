@@ -24,7 +24,7 @@ from brainhub.signal import fixture
 
 
 def _fake_spectral_encoder(channels_200hz, positions):
-    """Deterministic stdlib encoder projecting 200 Hz EEG windows onto 10/12 Hz + broadband features."""
+    """Deterministic stdlib encoder projecting 200 Hz EEG windows onto 13/15 Hz + broadband features."""
     assert len(channels_200hz) == 2
     assert len(channels_200hz[0]) == UBM_SAMPLES
     assert len(channels_200hz[1]) == UBM_SAMPLES
@@ -32,7 +32,7 @@ def _fake_spectral_encoder(channels_200hz, positions):
 
     feats = []
     for ch in channels_200hz:
-        for freq in (10.0, 12.0, 15.0, 20.0):
+        for freq in (13.0, 15.0, 20.0, 26.0):
             cos_sum = sum(
                 x * math.cos(math.tau * freq * i / UBM_RATE)
                 for i, x in enumerate(ch)
@@ -175,10 +175,12 @@ class UniversalBrainDecoderTests(unittest.TestCase):
             self.assertIsNone(reopened_cca.snapshot()["calibration"])
 
     def test_calibration_covers_every_phase(self):
+        from brainhub.signal import TARGETS
+
         starts = set()
 
         def spy(channels, positions):
-            c, s = (sum(x * f(math.tau * 10 * i / UBM_RATE) for i, x in enumerate(channels[0]))
+            c, s = (sum(x * f(math.tau * TARGETS["next"] * i / UBM_RATE) for i, x in enumerate(channels[0]))
                     for f in (math.cos, math.sin))
             if math.hypot(c, s) > 60:
                 starts.add(int(math.atan2(s, c) // (math.pi / 2)))

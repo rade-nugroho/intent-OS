@@ -106,7 +106,7 @@ const assert=require('node:assert/strict');
     for(const [channel,data] of values.entries()){
      const mean=data.reduce((a,b)=>a+b,0)/data.length;let best=0,frequency=0;
      for(let step=0;step<=80;step++){
-      const hz=9+step*.05;let real=0,imag=0;
+      const hz=12+step*.05;let real=0,imag=0;
       for(let i=0;i<data.length;i++){real+=(data[i]-mean)*Math.cos(2*Math.PI*hz*i/rate);imag+=(data[i]-mean)*Math.sin(2*Math.PI*hz*i/rate);}
       const power=real*real+imag*imag;if(power>best){best=power;frequency=hz;}
      }
@@ -116,7 +116,7 @@ const assert=require('node:assert/strict');
   }finally{window.requestAnimationFrame=raf;resetInput();}
   return measured;
  });
- assert(frequencies.every(r=>Math.abs(r.frequency-(r.channel===0?10:12))<=.2));
+ assert(frequencies.every(r=>Math.abs(r.frequency-(r.channel===0?13:15))<=.2));
  results.push({name:'rendered stimulus frequency at scheduled 60 and 120 Hz',status:'pass',frequencies});await timing.close();
  const perf=await browser.newPage();await perf.goto('http://127.0.0.1:18767');await perf.waitForFunction(()=>online&&!busy);
  for(const mode of ['intent','samples']){

@@ -3,130 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="b'OS (Brain Operating System) — konsol kendali tim coding & computer-use agent berbasis BCI dua pilihan dan netral."
+    />
     <meta name="hub-token" content="__LOCAL_TOKEN__" />
-    <title>Brainmaxxing · Kendali agent</title>
+    <title>b'OS · Brain Operating System</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css" />
-    <script src="/app.js" defer></script>
+    <script type="module" crossorigin src="/app.js"></script>
+    <link rel="stylesheet" crossorigin href="/style.css">
   </head>
   <body>
-    <header>
-      <div class="brand"><i aria-hidden="true">∿</i> Brainmaxxing</div>
-      <span id="connection" role="status">Menyambungkan…</span>
-    </header>
-    <main>
-      <div class="heading">
-        <div>
-          <small id="mode">RUANG KERJA LOKAL</small>
-          <h1>Kendali tim agent</h1>
-        </div>
-        <label
-          >Sumber input
-          <select id="source">
-            <option value="intent">Intent simulasi</option>
-            <option value="samples">Sampel sintetis · CCA</option>
-            <option value="stream">Streaming sintetis · 250 Hz</option>
-          </select></label
-        >
-      </div>
-      <div class="layout">
-        <aside>
-          <h2>Sesi proyek <span id="count"></span></h2>
-          <p class="project">Pilot buku transaksi</p>
-          <ol id="sessions"></ol>
-          <div class="sync">
-            <small>SINKRONISASI AO</small>
-            <p id="sync"></p>
-          </div>
-        </aside>
-        <section class="console">
-          <div class="session-head">
-            <div>
-              <small>SESI TERPILIH</small>
-              <h2 id="title">Memuat sesi…</h2>
-            </div>
-            <span id="status" class="pill"></span>
-          </div>
-          <p id="brief"></p>
-          <p id="revision"></p>
-          <div id="preview" class="preview" hidden>
-            <small>PRATINJAU PERINTAH</small>
-            <p id="detail"></p>
-          </div>
-          <pre id="diff" hidden></pre>
-          <h3 id="menu-title">Menu sesi</h3>
-          <ol id="menu"></ol>
-          <div id="note" role="status"></div>
-          <section id="stream-controls" hidden>
-            <div class="progress-label">
-              <span id="focus"></span><span id="packet"></span>
-            </div>
-            <progress max="1" id="window" value="0"></progress>
-            <div id="visual" hidden>
-              <span>10 Hz</span
-              ><canvas width="54" height="54" id="left"></canvas
-              ><canvas width="54" height="54" id="right"></canvas
-              ><span>12 Hz</span>
-            </div>
-          </section>
-          <div class="targets">
-            <button data-signal="next"><kbd>A</kbd> Berikutnya</button>
-            <button data-signal="select"><kbd>D</kbd> Pilih</button>
-            <button data-signal="neutral"><kbd>S</kbd> Netral</button>
-          </div>
-          <p class="help" id="help">
-            Beri netral di antara dua pilihan. Saat pratinjau terbuka, pilih
-            Konfirmasi untuk mengirim atau Kembali untuk membatalkan.
-          </p>
-          <details id="experiment" hidden>
-            <summary>Stimulus visual eksperimental</summary>
-            <p class="help">
-              Dua titik berdenyut pada 10 dan 12 Hz selama maksimal 15 detik.
-              Hindari bila sensitif terhadap kilatan. Tekan Esc untuk berhenti.
-            </p>
-            <div class="links">
-              <button id="stimulus">Mulai stimulus</button
-              ><button id="rest">Jeda baca</button>
-            </div>
-            <output id="timing">Stimulus mati</output>
-          </details>
-          <details id="troubleshoot">
-            <summary>Uji gangguan input</summary>
-            <div class="links">
-              <button id="fault">Sinyal buruk</button
-              ><button id="reconnect">Sambung ulang</button>
-            </div>
-          </details>
-        </section>
-        <div class="right">
-          <section class="journal decoder" hidden>
-            <h2 id="decoder-title">Decoder CCA</h2>
-            <div id="monitor" hidden>
-              <canvas
-                width="480"
-                height="160"
-                id="scope"
-                aria-label="Dua kanal sinyal sintetis"
-              ></canvas>
-              <p id="health"></p>
-            </div>
-            <p class="project" id="decoder-meta">2 kanal · 250 Hz · 2 detik</p>
-            <label>Berikutnya · 10 Hz <output id="next-score"></output></label>
-            <meter id="next-meter" min="0" max="1"></meter>
-            <label>Pilih · 12 Hz <output id="select-score"></output></label>
-            <meter id="select-meter" min="0" max="1"></meter>
-            <div id="profile" hidden>
-              <button id="calibrate">Kalibrasi sintetis</button>
-              <button id="personal">Kalibrasi per orang</button>
-              <p class="help" id="metrics"></p>
-            </div>
-          </section>
-          <section class="journal">
-            <h2>Jurnal tindakan</h2>
-            <ol id="history"></ol>
-          </section>
-        </div>
-      </div>
-    </main>
+    <div id="root"></div>
   </body>
 </html>

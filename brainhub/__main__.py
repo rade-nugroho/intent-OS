@@ -10,8 +10,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .ao_lab import laboratory
+from .bioamp import BioAmpBridge
 from .control import Conflict, Hub
 from .decoders import make_decoder
+from .noca import NocaAdapter
 from .sync import EventSync
 
 STATIC = Path(__file__).with_name("static")
@@ -29,7 +31,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
         )
         self.end_headers()
         self.wfile.write(data)
@@ -67,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
             )
         ):
             return self.send(403, {"error": "Asal atau token sesi tidak cocok."})
-        if self.path not in ("/api/input", "/api/reconnect", "/api/stream", "/api/calibrate"):
+        if self.path not in ("/api/input", "/api/reconnect", "/api/stream", "/api/calibrate", "/api/noca"):
             return self.send(404, {"error": "Endpoint tidak dikenal."})
         try:
             size = int(self.headers.get("Content-Length", "0"))
@@ -83,6 +85,8 @@ class Handler(BaseHTTPRequestHandler):
                 state = hub.record() if event.get("personal") is True else hub.calibrate()
             elif self.path == "/api/stream":
                 state = self.server.hub.tick(event)
+            elif self.path == "/api/noca":
+                state = self.server.hub.set_noca_controller(event.get("controller"))
             else:
                 state = self.server.hub.input(event)
             self.send(200, state)
@@ -134,6 +138,32 @@ def main():
         default="auto",
         help="Perangkat PyTorch untuk universal-brain (default: auto).",
     )
+    parser.add_argument(
+        "--bioamp-port",
+        default="sim",
+        help="Port serial BioAmp EXG Pill atau 'sim' untuk simulasi (default: sim).",
+    )
+    parser.add_argument(
+        "--bioamp-baud",
+        type=int,
+        default=115200,
+        help="Baud rate serial BioAmp EXG Pill (default: 115200).",
+    )
+    parser.add_argument(
+        "--noca-bin",
+        default=None,
+        help="Path biner CLI NOCA (default: cari di PATH atau simulasi lokal).",
+    )
+    parser.add_argument(
+        "--noca-target",
+        default="local",
+        help="Nama target perangkat untuk NOCA (default: local).",
+    )
+    parser.add_argument(
+        "--noca-model",
+        default="ollama/lfm3-omni:latest",
+        help="Model untuk agent NOCA (default: ollama/lfm3-omni:latest).",
+    )
     args = parser.parse_args()
     if args.codex and not args.ao_lab:
         parser.error("--codex memerlukan --ao-lab")
@@ -159,14 +189,16 @@ def main():
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server, context as lab:
         database = lab.root / "lab.sqlite3" if lab else args.db or Path(".brainhub/lab.sqlite3")
         database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        server.hub = Hub(database, lab=lab, decoder=decoder)
+        bioamp = BioAmpBridge(port=args.bioamp_port, baud=args.bioamp_baud) if args.bioamp_port else None
+        noca = NocaAdapter(binary=args.noca_bin, target=args.noca_target, model=args.noca_model)
+        server.hub = Hub(database, lab=lab, decoder=decoder, bioamp=bioamp, noca=noca)
         sync = EventSync(server.hub) if lab else None
         server.token = secrets.token_urlsafe(32)
         mode = "AO + ACP tiruan" if lab else "simulasi lokal"
         if args.codex:
             mode += " + Codex CLI"
         print(
-            f"Brainmaxxing · http://127.0.0.1:{server.server_port} · {mode} · {decoder.label}",
+            f"b'OS · http://127.0.0.1:{server.server_port} · {mode} · {decoder.label}",
             flush=True,
         )
         try:
